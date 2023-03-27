@@ -3837,7 +3837,7 @@ void h(F f) {
   Future<void> test_emulatedFunctionInvocation_parameter_named() async {
     await analyze('''
 class F {
-  void call({int i: 0}) {}
+  void call({int i = 0}) {}
 }
 void g(F f, int j) {
   f(i: j/*check*/);
