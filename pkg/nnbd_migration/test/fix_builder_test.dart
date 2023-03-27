@@ -1510,6 +1510,18 @@ _f(Function/*?*/ func) => func();
         changes: {findNode.simple('func()'): isNullCheck});
   }
 
+  Future<void>
+      test_functionExpressionInvocation_emulatedFunction_checked() async {
+    await analyze('''
+abstract class F {
+  int call();
+}
+_f(F/*?*/ func) => func();
+''');
+    visitSubexpression(findNode.functionExpressionInvocation('func('), 'int',
+        changes: {findNode.simple('func()'): isNullCheck});
+  }
+
   Future<void> test_functionExpressionInvocation_getter() async {
     await analyze('''
 abstract class _C {
@@ -2234,6 +2246,87 @@ _f() => _g();
 int _g() => 1;
 ''');
     visitSubexpression(findNode.methodInvocation('_g();'), 'int');
+  }
+
+  Future<void>
+      test_invocationExpression_emulatedFunction_function_call_nullCheck() async {
+    await analyze('''
+abstract class _C {
+  void call();
+}
+f(_C/*?*/ c) => c();
+''');
+    var invocation = findNode.functionExpressionInvocation('c(');
+    visitSubexpression(invocation, 'void',
+        changes: {invocation.function: isNullCheck});
+  }
+
+  Future<void>
+      test_invocationExpression_emulatedFunction_namedParameter() async {
+    await analyze('''
+abstract class _C {
+  int call({int/*!*/ x});
+}
+_f(_C c, int/*?*/ y) => c(x: y);
+''');
+    visitSubexpression(findNode.functionExpressionInvocation('c('), 'int',
+        changes: {findNode.simple('y);'): isNullCheck});
+  }
+
+  Future<void>
+      test_invocationExpression_emulatedFunction_ordinaryParameter() async {
+    await analyze('''
+abstract class _C {
+  int call(int/*!*/ x);
+}
+_f(_C c, int/*?*/ y) => c(y);
+''');
+    visitSubexpression(findNode.functionExpressionInvocation('c('), 'int',
+        changes: {findNode.simple('y);'): isNullCheck});
+  }
+
+  Future<void>
+      test_invocationExpression_emulatedFunction_return_nonNullable() async {
+    await analyze('''
+abstract class _C {
+  int call();
+}
+_f(_C c) => c();
+''');
+    visitSubexpression(findNode.functionExpressionInvocation('c('), 'int');
+  }
+
+  Future<void>
+      test_invocationExpression_emulatedFunction_return_nonNullable_check_target() async {
+    await analyze('''
+abstract class _C {
+  int call();
+}
+_f(_C/*?*/ c) => c();
+''');
+    visitSubexpression(findNode.functionExpressionInvocation('c('), 'int',
+        changes: {findNode.simple('c('): isNullCheck});
+  }
+
+  Future<void>
+      test_invocationExpression_emulatedFunction_return_nullable() async {
+    await analyze('''
+abstract class _C {
+  int/*?*/ call();
+}
+_f(_C c) => c();
+''');
+    visitSubexpression(findNode.functionExpressionInvocation('c('), 'int?');
+  }
+
+  Future<void> test_invocationExpression_emulatedFunction() async {
+    await analyze('''
+abstract class _C {
+  int call();
+}
+_f(_C c) => c();
+''');
+    visitSubexpression(findNode.functionExpressionInvocation('c();'), 'int');
   }
 
   Future<void> test_methodInvocation_toString() async {

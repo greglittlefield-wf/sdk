@@ -1086,14 +1086,25 @@ class EdgeBuilder extends GeneralizingAstVisitor<DecoratedType>
   DecoratedType? visitFunctionExpressionInvocation(
       FunctionExpressionInvocation node) {
     final argumentList = node.argumentList;
+    final staticInvokeType = node.staticInvokeType;
+    final staticElement = node.staticElement;
     final typeArguments = node.typeArguments;
     _dispatch(typeArguments);
     DecoratedType calleeType = _checkExpressionNotNull(node.function);
+
+    // Handle emulated function classes, whose calleeType.type is an InterfaceType
+    if (calleeType.type is! FunctionType &&
+        staticInvokeType is FunctionType &&
+        staticElement != null) {
+      calleeType =
+          getOrComputeElementType(node, staticElement, targetType: calleeType);
+    }
+
     DecoratedType? result;
     if (calleeType.type is FunctionType) {
       result = _handleInvocationArguments(node, argumentList.arguments,
           typeArguments, node.typeArgumentTypes, calleeType, null,
-          invokeType: node.staticInvokeType);
+          invokeType: staticInvokeType);
     } else {
       // Invocation of type `dynamic` or `Function`.
       _dispatch(argumentList);

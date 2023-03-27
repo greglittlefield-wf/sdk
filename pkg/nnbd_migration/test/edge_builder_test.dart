@@ -3785,6 +3785,192 @@ void g() {
     assertEdge(int_y, substitutionNode(anyNode, t_param), hard: true);
   }
 
+  Future<void>
+      test_emulatedFunctionInvocation_parameter_fromLocalParameter() async {
+    await analyze('''
+class F {
+  void call(int/*1*/ i) {}
+}
+void test(F f, int/*2*/ i) {
+  f(i/*3*/);
+}
+''');
+
+    var int_1 = decoratedTypeAnnotation('int/*1*/');
+    var int_2 = decoratedTypeAnnotation('int/*2*/');
+    var i_3 = checkExpression('i/*3*/')!;
+    assertNullCheck(i_3, assertEdge(int_2.node, int_1.node, hard: true));
+    assertEdge(int_2.node, int_1.node, hard: true);
+  }
+
+  Future<void> test_emulatedFunctionInvocation_parameter_functionTyped() async {
+    await analyze('''
+class F {
+  void call(void g()) {}
+}
+void test(F f) {
+  f(null);
+}
+''');
+
+    var parameter = variables.decoratedElementType(
+        findNode.functionTypedFormalParameter('void g()').declaredElement!);
+    assertNullCheck(checkExpression('null')!,
+        assertEdge(inSet(alwaysPlus), parameter.node, hard: false));
+  }
+
+  Future<void>
+      test_emulatedFunctionInvocation_parameter_functionTyped_named_missing() async {
+    await analyze('''
+class F {
+  void call({void g()}) {}
+}
+void h(F f) {
+  f();
+}
+''');
+    var parameter = variables.decoratedElementType(
+        findNode.functionTypedFormalParameter('void g()').declaredElement!);
+    expect(getEdges(always, parameter.node), isNotEmpty);
+  }
+
+  Future<void> test_emulatedFunctionInvocation_parameter_named() async {
+    await analyze('''
+class F {
+  void call({int i: 0}) {}
+}
+void g(F f, int j) {
+  f(i: j/*check*/);
+}
+''');
+    var nullable_i = decoratedTypeAnnotation('int i').node;
+    var nullable_j = decoratedTypeAnnotation('int j').node;
+    assertNullCheck(checkExpression('j/*check*/')!,
+        assertEdge(nullable_j, nullable_i, hard: true));
+  }
+
+  Future<void> test_emulatedFunctionInvocation_parameter_named_missing() async {
+    await analyze('''
+class F {
+  void call({int i}) {}
+}
+void g(F f) {
+  f();
+}
+''');
+    var optional_i = decoratedTypeAnnotation('int i').node;
+    expect(getEdges(always, optional_i), isNotEmpty);
+  }
+
+  Future<void>
+      test_emulatedFunctionInvocation_parameter_named_missing_required() async {
+    addMetaPackage();
+    verifyNoTestUnitErrors = false;
+    await analyze('''
+import 'package:meta/meta.dart';
+class F {
+  void call({@required int i}) {}
+}
+void g(F f) {
+  f();
+}
+''');
+    // The call at `f()` is presumed to be in error; no constraint is recorded.
+    var nullable_i = decoratedTypeAnnotation('int i').node;
+    assertNoUpstreamNullability(nullable_i);
+  }
+
+  Future<void>
+      test_emulatedFunctionInvocation_parameter_named_missing_required_hint() async {
+    verifyNoTestUnitErrors = false;
+    await analyze('''
+class F {
+  void call({/*required*/ int i}) {}
+}
+void g(F f) {
+  f();
+}
+''');
+    // The call at `f()` is presumed to be in error; no constraint is recorded.
+    var nullable_i = decoratedTypeAnnotation('int i').node;
+    assertNoUpstreamNullability(nullable_i);
+  }
+
+  Future<void> test_emulatedFunctionInvocation_parameter_null() async {
+    await analyze('''
+class F {
+  void call(int i) {}
+}
+void test(F f) {
+  f(null);
+}
+''');
+
+    assertNullCheck(
+        checkExpression('null')!,
+        assertEdge(inSet(alwaysPlus), decoratedTypeAnnotation('int').node,
+            hard: false));
+  }
+
+  Future<void> test_emulatedFunctionInvocation_return() async {
+    await analyze('''
+class F {
+  int/*1*/ call() => 0;
+}
+int/*2*/ g(F f) {
+  return (f());
+}
+''');
+
+    assertNullCheck(
+        checkExpression('(f())')!,
+        assertEdge(decoratedTypeAnnotation('int/*1*/').node,
+            decoratedTypeAnnotation('int/*2*/').node,
+            hard: false));
+  }
+
+  // fixme is this actually equivalent?
+  Future<void> test_emulatedFunctionInvocation_typeParameter_inferred() async {
+    await analyze('''
+class F {
+  T call<T>(T t) => t;
+}
+void g(F f) {
+  int y;
+  int x = f(y);
+}
+''');
+    var int_y = decoratedTypeAnnotation('int y').node;
+    var int_x = decoratedTypeAnnotation('int x').node;
+    var t_ret = decoratedTypeAnnotation('T call').node;
+    var t_param = decoratedTypeAnnotation('T t').node;
+
+    assertEdge(substitutionNode(anyNode, t_ret), int_x, hard: false);
+    assertEdge(int_y, substitutionNode(anyNode, t_param), hard: true);
+    assertEdge(t_param, t_ret, hard: true);
+  }
+
+  // fixme is this actually equivalent?
+  Future<void> test_emulatedFunctionInvocation_classTypeParameter() async {
+    await analyze('''
+class F<T> {
+  T call(T t) => t;
+}
+void g(F<int> f) {
+  int y;
+  int x = f(y);
+}
+''');
+    var int_y = decoratedTypeAnnotation('int y').node;
+    var int_x = decoratedTypeAnnotation('int x').node;
+    var t_ret = decoratedTypeAnnotation('T call').node;
+    var t_param = decoratedTypeAnnotation('T t').node;
+
+    assertEdge(substitutionNode(anyNode, t_ret), int_x, hard: false);
+    assertEdge(int_y, substitutionNode(anyNode, t_param), hard: true);
+    assertEdge(t_param, t_ret, hard: true);
+  }
+
   Future<void> test_functionTypeAlias_inExpression() async {
     await analyze('''
 typedef bool _P<T>(T value);
@@ -3883,6 +4069,101 @@ int bar(Derived<String> d, int i, List<String> j) => d.foo(i, j);
     assertEdge(
         substitutionNode(implicitTypeArgumentNullability,
             decoratedTypeAnnotation('U foo').node),
+        decoratedTypeAnnotation('int bar').node,
+        hard: false);
+  }
+
+  Future<void> test_genericMethodInvocation_emulatedFunction() async {
+    await analyze('''
+class Base {
+  T call<T>(T x) => x;
+}
+class Derived extends Base {}
+int bar(Derived d, int i) => d(i);
+''');
+    var implicitTypeArgumentMatcher = anyNode;
+    assertEdge(
+        decoratedTypeAnnotation('int i').node,
+        substitutionNode(
+            implicitTypeArgumentMatcher, decoratedTypeAnnotation('T x').node),
+        hard: true);
+    var implicitTypeArgumentNullability =
+        implicitTypeArgumentMatcher.matchingNode;
+    assertEdge(
+        substitutionNode(implicitTypeArgumentNullability,
+            decoratedTypeAnnotation('T call').node),
+        decoratedTypeAnnotation('int bar').node,
+        hard: false);
+  }
+
+  Future<void>
+      test_genericMethodInvocation_emulatedFunction_withBoundSubstitution() async {
+    await analyze('''
+class Base<T> {
+  U call<U extends T>(U x) => x;
+}
+class Derived<V> extends Base<Iterable<V>> {}
+bar(Derived<int> d, List<int> x) => d(x);
+''');
+    // Don't bother checking any edges; the assertions in the DecoratedType
+    // constructor verify that we've substituted the bound correctly.
+  }
+
+  Future<void>
+      test_genericMethodInvocation_emulatedFunction_withBoundSubstitution_noFreshParameters() async {
+    await analyze('''
+class Base<T> {
+  U call<U>(U x) => x;
+}
+class Derived<V> extends Base {}
+int bar(Derived<int> d, int i) => d(i);
+''');
+    var implicitTypeArgumentMatcher = anyNode;
+    assertEdge(
+        decoratedTypeAnnotation('int i').node,
+        substitutionNode(
+            implicitTypeArgumentMatcher, decoratedTypeAnnotation('U x').node),
+        hard: true);
+    var implicitTypeArgumentNullability =
+        implicitTypeArgumentMatcher.matchingNode;
+    assertEdge(
+        substitutionNode(implicitTypeArgumentNullability,
+            decoratedTypeAnnotation('U call').node),
+        decoratedTypeAnnotation('int bar').node,
+        hard: false);
+  }
+
+  Future<void>
+      test_genericMethodInvocation_emulatedFunction_withSubstitution() async {
+    await analyze('''
+class Base<T> {
+  U call<U>(U x, T y) => x;
+}
+class Derived<V> extends Base<List<V>> {}
+int bar(Derived<String> d, int i, List<String> j) => d(i, j);
+''');
+    assertEdge(
+        decoratedTypeAnnotation('String> j').node,
+        substitutionNode(decoratedTypeAnnotation('String> d').node,
+            decoratedTypeAnnotation('V>>').node),
+        hard: false,
+        checkable: false);
+    assertEdge(
+        decoratedTypeAnnotation('List<String> j').node,
+        substitutionNode(decoratedTypeAnnotation('List<V>>').node,
+            decoratedTypeAnnotation('T y').node),
+        hard: true);
+    var implicitTypeArgumentMatcher = anyNode;
+    assertEdge(
+        decoratedTypeAnnotation('int i').node,
+        substitutionNode(
+            implicitTypeArgumentMatcher, decoratedTypeAnnotation('U x').node),
+        hard: true);
+    var implicitTypeArgumentNullability =
+        implicitTypeArgumentMatcher.matchingNode;
+    assertEdge(
+        substitutionNode(implicitTypeArgumentNullability,
+            decoratedTypeAnnotation('U call').node),
         decoratedTypeAnnotation('int bar').node,
         hard: false);
   }
@@ -4805,6 +5086,18 @@ abstract class C {
   void call(int x);
 }
 void f(C c, int y) => c.call(y);
+''');
+    assertEdge(decoratedTypeAnnotation('int y').node,
+        decoratedTypeAnnotation('int x').node,
+        hard: true);
+  }
+
+  Future<void> test_methodInvocation_emulatedFunction() async {
+    await analyze('''
+abstract class C {
+  void call(int x);
+}
+void f(C c, int y) => c(y);
 ''');
     assertEdge(decoratedTypeAnnotation('int y').node,
         decoratedTypeAnnotation('int x').node,
