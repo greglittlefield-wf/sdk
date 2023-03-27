@@ -4146,7 +4146,7 @@ int bar(Derived<String> d, int i, List<String> j) => d(i, j);
         decoratedTypeAnnotation('String> j').node,
         substitutionNode(decoratedTypeAnnotation('String> d').node,
             decoratedTypeAnnotation('V>>').node),
-        hard: false,
+        hard: true,
         checkable: false);
     assertEdge(
         decoratedTypeAnnotation('List<String> j').node,
