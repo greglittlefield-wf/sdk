@@ -3334,9 +3334,12 @@ class SsaCodeGenerator implements HVisitor, HBlockInformationVisitor {
       // If the type is not intercepted and is not a closure, use the 'simple'
       // helper.
       if (_abstractValueDomain.isInterceptor(receiverMask).isDefinitelyFalse) {
-        if (_abstractValueDomain
-            .isInstanceOf(receiverMask, _commonElements.closureClass)
-            .isDefinitelyFalse) {
+        final closureCheck = _codegenTask.measureSubtask(
+            'visitInstanceEnvironment_closureCheck',
+            () => _abstractValueDomain
+                .isInstanceOf(receiverMask, _commonElements.closureClass)
+                .isDefinitelyFalse);
+        if (closureCheck) {
           useHelper(_commonElements.simpleInstanceType);
           return;
         }
