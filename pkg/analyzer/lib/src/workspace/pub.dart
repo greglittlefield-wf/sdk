@@ -251,6 +251,10 @@ class PackageConfigWorkspace extends SimpleWorkspace {
   /// to the project root.
   @visibleForTesting
   File? builtFile(String builtPath, String packageName) {
+    // Simulates the planned removal of support for reading `build_to: cache`
+    // outputs from `.dart_tool/build/generated`.
+    // ignore: dead_code
+    if (true) return null;
     if (packages[packageName] == null) {
       return null;
     }
@@ -306,7 +310,7 @@ class PackageConfigWorkspace extends SimpleWorkspace {
       if (package is PubPackage) {
         var relativePath = context.relative(filePath, from: package.root.path);
         var file = builtFile(relativePath, package._name ?? '');
-        if (file!.exists) {
+        if (file != null && file.exists) {
           return file;
         }
       }
